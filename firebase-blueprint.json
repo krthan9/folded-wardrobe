@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "WardrobeItem": {
+      "title": "Wardrobe Item",
+      "description": "A single piece of clothing or accessory owned by a user with photo, care lifecycle status, favorite flag, and wear count.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the item owner.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the garment.",
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Category: tops, bottoms, outerwear, dresses, shoes, caps, bags, or accessories.",
+          "maxLength": 30
+        },
+        "color": {
+          "type": "string",
+          "description": "Primary color label or swatch name.",
+          "maxLength": 40
+        },
+        "colorHex": {
+          "type": "string",
+          "description": "Hex color code for fallback swatch rendering.",
+          "maxLength": 10
+        },
+        "season": {
+          "type": "string",
+          "description": "Season: all, spring, summer, autumn, or winter.",
+          "maxLength": 20
+        },
+        "occasion": {
+          "type": "string",
+          "description": "Occasion: casual, work, formal, active, or travel.",
+          "maxLength": 20
+        },
+        "careStatus": {
+          "type": "string",
+          "description": "Laundry lifecycle status: dirty, washed, dried, or ironed.",
+          "maxLength": 20
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the garment is starred as a favorite."
+        },
+        "wearCount": {
+          "type": "integer",
+          "description": "Total number of times the item has been worn."
+        },
+        "lastWornAt": {
+          "type": "string",
+          "description": "Optional Firestore timestamp of when the item was last worn (nullable)."
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "description": "Compressed image data URL (JPEG/WebP base64), relative /images/ path, or https URL.",
+          "maxLength": 400000
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional care instructions, brand, or styling notes.",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "color",
+        "colorHex",
+        "season",
+        "occasion",
+        "careStatus",
+        "favorite",
+        "wearCount",
+        "photoDataUrl",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Outfit": {
+      "title": "Outfit",
+      "description": "A saved combination of wardrobe items with favorite flag and wear count tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the outfit owner.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Outfit title.",
+          "maxLength": 80
+        },
+        "occasion": {
+          "type": "string",
+          "description": "Occasion: casual, work, formal, active, or travel.",
+          "maxLength": 20
+        },
+        "itemIds": {
+          "type": "array",
+          "description": "List of unique wardrobe item document IDs in this outfit (max 12)."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the outfit is starred as a favorite."
+        },
+        "wearCount": {
+          "type": "integer",
+          "description": "Total number of times the outfit has been worn."
+        },
+        "lastWornAt": {
+          "type": "string",
+          "description": "Optional Firestore timestamp of when the outfit was last worn (nullable)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional styling notes.",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "occasion",
+        "itemIds",
+        "favorite",
+        "wearCount",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PackingList": {
+      "title": "Packing List",
+      "description": "A trip packing checklist referencing wardrobe items and tracking packed state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the packing list owner.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Trip name.",
+          "maxLength": 80
+        },
+        "destination": {
+          "type": "string",
+          "description": "Trip destination.",
+          "maxLength": 80
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Optional ISO start date (YYYY-MM-DD).",
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Optional ISO end date (YYYY-MM-DD).",
+          "maxLength": 20
+        },
+        "itemIds": {
+          "type": "array",
+          "description": "List of unique wardrobe item document IDs added to this trip (max 80)."
+        },
+        "packedItemIds": {
+          "type": "array",
+          "description": "List of unique wardrobe item document IDs checked off as packed (max 80)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional trip packing notes.",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "destination",
+        "startDate",
+        "endDate",
+        "itemIds",
+        "packedItemIds",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/items/{itemId}": {
+      "schema": "WardrobeItem",
+      "description": "Private user wardrobe garments scoped by ownerId."
+    },
+    "/outfits/{outfitId}": {
+      "schema": "Outfit",
+      "description": "Private user saved outfit combinations scoped by ownerId."
+    },
+    "/packingLists/{listId}": {
+      "schema": "PackingList",
+      "description": "Private user trip packing lists scoped by ownerId."
+    }
+  }
+}

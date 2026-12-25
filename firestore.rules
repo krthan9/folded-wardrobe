@@ -1,0 +1,202 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection items/{itemId}: WardrobeItem -> ownerId (string, immutable, <=128), name (string, 1..80),
+//   category (enum), color (string, <=40), colorHex (hex string, <=10), season (enum), occasion (enum),
+//   careStatus (dirty|washed|dried|ironed), favorite (bool), wearCount (int, 0..10000),
+//   lastWornAt (optional timestamp|null), photoDataUrl (string, <=400000), notes (string, <=400),
+//   createdAt (timestamp, immutable), updatedAt (timestamp)
+// - Collection outfits/{outfitId}: Outfit -> ownerId (string, immutable, <=128), name (string, 1..80),
+//   occasion (enum), itemIds (unique list of strings, <=12), favorite (bool), wearCount (int, 0..10000),
+//   lastWornAt (optional timestamp|null), notes (string, <=400), createdAt (timestamp, immutable),
+//   updatedAt (timestamp)
+// - Collection packingLists/{listId}: PackingList -> ownerId (string, immutable, <=128), name (string, 1..80),
+//   destination (string, <=80), startDate (string YYYY-MM-DD or empty, <=20), endDate (string YYYY-MM-DD or empty, <=20),
+//   itemIds (unique list of strings, <=80), packedItemIds (unique subset of itemIds, <=80),
+//   notes (string, <=400), createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// Access Matrix:
+// - items/{itemId}: get/list/delete: owner only (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner (request.resource.data.ownerId == request.auth.uid) + isValidItem;
+//   update: owner only + isValidItem + immutable ownerId, createdAt.
+// - outfits/{outfitId}: get/list/delete: owner only; create: authenticated owner + isValidOutfit;
+//   update: owner only + isValidOutfit + immutable ownerId, createdAt.
+// - packingLists/{listId}: get/list/delete: owner only; create: authenticated owner + isValidPackingList;
+//   update: owner only + isValidPackingList + immutable ownerId, createdAt.
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isCreatingAsOwner() {
+      return isAuthenticated()
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId.size() > 0
+        && request.resource.data.ownerId.size() <= 128
+        && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOccasion(val) {
+      return val is string && val in ['casual', 'work', 'formal', 'active', 'travel'];
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in ['tops', 'bottoms', 'outerwear', 'dresses', 'shoes', 'caps', 'bags', 'accessories'];
+    }
+
+    function isValidSeason(val) {
+      return val is string && val in ['all', 'spring', 'summer', 'autumn', 'winter'];
+    }
+
+    function isValidCareStatus(val) {
+      return val is string && val in ['dirty', 'washed', 'dried', 'ironed'];
+    }
+
+    function isValidPhoto(val) {
+      return val is string
+        && val.size() <= 400000
+        && (
+          val == ''
+          || val.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+          || val.matches('^/images/[a-zA-Z0-9._-]+$')
+          || val.matches('^https://.*')
+        );
+    }
+
+    function isValidOptionalTimestamp(data) {
+      return !('lastWornAt' in data)
+        || data.lastWornAt == null
+        || data.lastWornAt is timestamp;
+    }
+
+    function isValidIsoDateOrEmpty(val) {
+      return val is string
+        && val.size() <= 20
+        && (val == '' || val.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    function isValidUniqueIdList(val, maxLen) {
+      return val is list
+        && val.size() <= maxLen
+        && val.toSet().size() == val.size();
+    }
+
+    function isValidItem(data) {
+      return hasRequiredFields([
+          'ownerId', 'name', 'category', 'color', 'colorHex',
+          'season', 'occasion', 'careStatus', 'favorite', 'wearCount',
+          'photoDataUrl', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'name', 'category', 'color', 'colorHex',
+          'season', 'occasion', 'careStatus', 'favorite', 'wearCount',
+          'lastWornAt', 'photoDataUrl', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidCategory(data.category)
+        && data.color is string && data.color.size() <= 40
+        && data.colorHex is string && data.colorHex.size() <= 10 && data.colorHex.matches('^#[0-9a-fA-F]{6}$')
+        && isValidSeason(data.season)
+        && isValidOccasion(data.occasion)
+        && isValidCareStatus(data.careStatus)
+        && data.favorite is bool
+        && data.wearCount is int && data.wearCount >= 0 && data.wearCount <= 10000
+        && isValidOptionalTimestamp(data)
+        && isValidPhoto(data.photoDataUrl)
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOutfit(data) {
+      return hasRequiredFields([
+          'ownerId', 'name', 'occasion', 'itemIds', 'favorite',
+          'wearCount', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'name', 'occasion', 'itemIds', 'favorite',
+          'wearCount', 'lastWornAt', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidOccasion(data.occasion)
+        && isValidUniqueIdList(data.itemIds, 12)
+        && data.favorite is bool
+        && data.wearCount is int && data.wearCount >= 0 && data.wearCount <= 10000
+        && isValidOptionalTimestamp(data)
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPackingList(data) {
+      return hasRequiredFields([
+          'ownerId', 'name', 'destination', 'startDate', 'endDate',
+          'itemIds', 'packedItemIds', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'name', 'destination', 'startDate', 'endDate',
+          'itemIds', 'packedItemIds', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.destination is string && data.destination.size() <= 80
+        && isValidIsoDateOrEmpty(data.startDate)
+        && isValidIsoDateOrEmpty(data.endDate)
+        && isValidUniqueIdList(data.itemIds, 80)
+        && isValidUniqueIdList(data.packedItemIds, 80)
+        && data.itemIds.hasAll(data.packedItemIds)
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /items/{itemId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingAsOwner() && isValidItem(request.resource.data);
+      allow update: if isDocOwner()
+        && isValidItem(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+    }
+
+    match /outfits/{outfitId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingAsOwner() && isValidOutfit(request.resource.data);
+      allow update: if isDocOwner()
+        && isValidOutfit(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+    }
+
+    match /packingLists/{listId} {
+      allow get, list, delete: if isDocOwner();
+      allow create: if isCreatingAsOwner() && isValidPackingList(request.resource.data);
+      allow update: if isDocOwner()
+        && isValidPackingList(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

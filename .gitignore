@@ -1,0 +1,23 @@
+# Dependencies & build output
+node_modules/
+dist/
+.env
+.env*
+.DS_Store
+*.log
+.cache/
+.vite/
+coverage/
+
+# Home / environment directories (keep repo strictly to app files)
+.android/
+.gradle/
+.gemini/
+.config/
+.local/
+.npm/
+.bun/
+.bash_logout
+.bashrc
+.profile
+upload/
